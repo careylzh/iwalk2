@@ -24,6 +24,8 @@ after each iteration and it's included in prompts for context.
   extraction heuristics can be unit tested without touching OCR or Notes.
 - Keep continuous runtime loops behind injectable scan/sleep helpers so watch
   behavior, intervals, and interruption handling can be tested without waiting.
+- Wrap native integration failures in sanitized, actionable exceptions before
+  logging so normal logs do not leak full OCR payloads through command args.
 
 ---
 
@@ -189,4 +191,31 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: default function arguments bind at definition time, so
     watch-loop tests should pass explicit scan callables instead of relying on a
     monkeypatched module function.
+---
+
+## 2026-05-13 - US-008
+- Implemented logging improvements for processing flow, duplicate skips, and
+  processed-file marking, while keeping OCR payloads out of normal log messages.
+- Added case-insensitive `--log-level` parsing and sanitized Apple Notes
+  `osascript` failure wrapping with note name, exit code, stderr, and permission
+  guidance.
+- Added tests for duplicate logging, processed logging, sanitized Apple Notes
+  failures, lowercase log-level CLI parsing, and failure paths continuing
+  without marking failed screenshots processed.
+- Files changed: `screenshots_to_notes.py`, `tests/test_notes.py`,
+  `tests/test_processed_cache.py`, `tests/test_runtime_modes.py`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 33 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: native integration adapters should convert raw process
+    failures into sanitized exceptions before higher-level `LOGGER.exception`
+    calls, because `CalledProcessError` can otherwise include command arguments.
+  - Gotchas encountered: `caplog` only captures `INFO` messages after setting
+    the logger level explicitly, so logging assertions need targeted
+    `caplog.set_level(..., logger=...)` setup.
 ---

@@ -24,14 +24,20 @@ def test_unprocessed_screenshots_includes_first_time_file(tmp_path: Path) -> Non
     ]
 
 
-def test_unprocessed_screenshots_skips_same_checksum(tmp_path: Path) -> None:
+def test_unprocessed_screenshots_skips_same_checksum(
+    tmp_path: Path,
+    caplog,
+) -> None:
     screenshot = write_image(tmp_path / "shot.png", b"same")
+    caplog.set_level("INFO", logger=screenshots_to_notes.LOGGER.name)
 
     with screenshots_to_notes.ProcessedFileCache(tmp_path / "cache.sqlite3") as cache:
         checksum = screenshots_to_notes.checksum_file(screenshot)
         cache.mark_processed(screenshot, checksum, processed_at=1.0)
 
         assert screenshots_to_notes.unprocessed_screenshots([screenshot], cache) == []
+
+    assert "Skipping duplicate screenshot" in caplog.text
 
 
 def test_unprocessed_screenshots_reprocesses_changed_file(tmp_path: Path) -> None:

@@ -3,10 +3,10 @@
   "sessionId": "cdc6bbb9-4816-48ad-ab87-72e21d5f800e",
   "status": "running",
   "startedAt": "2026-05-13T00:16:02.969Z",
-  "updatedAt": "2026-05-13T01:06:41.779Z",
-  "currentIteration": 6,
+  "updatedAt": "2026-05-13T01:26:31.968Z",
+  "currentIteration": 7,
   "maxIterations": 5,
-  "tasksCompleted": 6,
+  "tasksCompleted": 7,
   "isPaused": false,
   "agentPlugin": "codex",
   "trackerState": {
@@ -53,8 +53,8 @@
       {
         "id": "US-007",
         "title": "Runtime Modes",
-        "status": "open",
-        "completedInSession": false
+        "status": "completed",
+        "completedInSession": true
       },
       {
         "id": "US-008",
@@ -136,6 +136,16 @@
       "durationMs": 222616,
       "startedAt": "2026-05-13T00:48:22.769Z",
       "endedAt": "2026-05-13T00:52:05.385Z"
+    },
+    {
+      "iteration": 7,
+      "status": "completed",
+      "taskId": "US-007",
+      "taskTitle": "Runtime Modes",
+      "taskCompleted": true,
+      "durationMs": 163050,
+      "startedAt": "2026-05-13T01:03:58.728Z",
+      "endedAt": "2026-05-13T01:06:41.778Z"
     }
   ],
   "skippedTaskIds": [],

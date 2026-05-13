@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -96,9 +97,43 @@ def test_apple_notes_adapter_invokes_osascript_with_note_and_payload(
     ]
 
 
+def test_apple_notes_adapter_sanitizes_osascript_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sensitive_text = "private OCR body"
+
+    def fake_run(
+        command: list[str],
+        *,
+        check: bool,
+        capture_output: bool,
+        text: bool,
+    ) -> None:
+        raise subprocess.CalledProcessError(
+            returncode=1,
+            cmd=command,
+            stderr="Not authorized to send Apple events.",
+        )
+
+    monkeypatch.setattr(screenshots_to_notes.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        screenshots_to_notes.append_to_apple_notes(
+            sensitive_text,
+            note_name="Screenshotted Notes",
+        )
+
+    message = str(exc_info.value)
+    assert "Screenshotted Notes" in message
+    assert "check Notes automation permission" in message
+    assert "Not authorized to send Apple events." in message
+    assert sensitive_text not in message
+
+
 def test_run_once_appends_ocr_text_before_marking_processed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     screenshot_path = tmp_path / "shot.png"
     screenshot_path.write_bytes(b"image")
@@ -110,6 +145,7 @@ def test_run_once_appends_ocr_text_before_marking_processed(
         "discover_screenshots",
         lambda *, lookback_minutes: [screenshot_path],
     )
+    caplog.set_level("INFO", logger=screenshots_to_notes.LOGGER.name)
 
     cache_path = tmp_path / "cache.sqlite3"
     screenshots_to_notes.run_once(
@@ -122,6 +158,8 @@ def test_run_once_appends_ocr_text_before_marking_processed(
     assert "Filename: shot.png" in appender.entries[0]
     assert "Topic Tags: (none)" in appender.entries[0]
     assert "captured text" in appender.entries[0]
+    assert "Processing screenshot" in caplog.text
+    assert "Marked screenshot processed" in caplog.text
 
     with screenshots_to_notes.ProcessedFileCache(cache_path) as cache:
         assert cache.has_processed(screenshot_path, checksum)
@@ -150,5 +188,35 @@ def test_run_once_logs_notes_failure_without_marking_processed(
     )
 
     assert "Apple Notes append failed" in caplog.text
+    assert "the file was not marked processed and will be retried" in caplog.text
     with screenshots_to_notes.ProcessedFileCache(cache_path) as cache:
         assert not cache.has_processed(screenshot_path, checksum)
+
+
+def test_run_once_notes_failure_logs_do_not_include_ocr_text(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    screenshot_path = tmp_path / "shot.png"
+    screenshot_path.write_bytes(b"image")
+    sensitive_text = "very sensitive OCR payload"
+
+    monkeypatch.setattr(
+        screenshots_to_notes,
+        "discover_screenshots",
+        lambda *, lookback_minutes: [screenshot_path],
+    )
+
+    caplog.set_level("INFO", logger=screenshots_to_notes.LOGGER.name)
+    assert (
+        screenshots_to_notes.run_once(
+            cache_path=tmp_path / "cache.sqlite3",
+            ocr_engine=FakeOCREngine(sensitive_text),
+            notes_appender=FakeNotesAppender(error=RuntimeError("notes failed")),
+        )
+        == 0
+    )
+
+    assert "Apple Notes append failed" in caplog.text
+    assert sensitive_text not in caplog.text

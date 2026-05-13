@@ -101,6 +101,28 @@ def test_invalid_interval_fails_clearly(
     )
 
 
+def test_log_level_option_accepts_lowercase(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[float, Path]] = []
+
+    def fake_run_once(*, lookback_minutes: float, cache_path: Path) -> int:
+        calls.append((lookback_minutes, cache_path))
+        return 0
+
+    monkeypatch.setattr(screenshots_to_notes, "run_once", fake_run_once)
+
+    cache_path = tmp_path / "cache.sqlite3"
+    assert (
+        screenshots_to_notes.main(
+            ["--log-level", "debug", "--cache-path", str(cache_path)],
+        )
+        == 0
+    )
+    assert calls == [(screenshots_to_notes.DEFAULT_LOOKBACK_MINUTES, cache_path)]
+
+
 def test_scan_cycle_logs_start_and_finish(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -38,6 +38,7 @@ DEFAULT_RECOGNITION_LANGUAGES = (
     "de-DE",
     "es-ES",
 )
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 TOPIC_TOKEN_PATTERN = re.compile(r"[A-Za-z][A-Za-z'-]*")
 TOPIC_STOP_WORDS = frozenset(
     {
@@ -183,6 +184,15 @@ def positive_float(value: str) -> float:
     return parsed
 
 
+def log_level(value: str) -> str:
+    """Parse a case-insensitive logging level name."""
+    parsed = value.upper()
+    if parsed not in LOG_LEVELS:
+        msg = f"expected one of {', '.join(LOG_LEVELS)}, got {value!r}"
+        raise argparse.ArgumentTypeError(msg)
+    return parsed
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Extract text from recent screenshots and append it to Apple Notes.",
@@ -212,8 +222,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--log-level",
+        type=log_level,
         default="INFO",
-        choices=("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"),
         help="logging verbosity (default: INFO)",
     )
     return parser
@@ -502,18 +512,33 @@ end run
 
 def append_to_apple_notes(entry_text: str, *, note_name: str = DEFAULT_NOTE_NAME) -> None:
     """Append text to Apple Notes by invoking osascript."""
-    subprocess.run(
-        [
-            "osascript",
-            "-e",
-            AppleScriptNotesAppender.APPLESCRIPT,
-            note_name,
-            entry_text,
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    try:
+        subprocess.run(
+            [
+                "osascript",
+                "-e",
+                AppleScriptNotesAppender.APPLESCRIPT,
+                note_name,
+                entry_text,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        msg = (
+            "Could not run osascript while appending to Apple Notes note "
+            f"{note_name!r}; run this tool on macOS and check PATH"
+        )
+        raise RuntimeError(msg) from None
+    except subprocess.CalledProcessError as exc:
+        stderr = " ".join((exc.stderr or "").split()) or "(empty stderr)"
+        msg = (
+            "osascript failed while appending to Apple Notes note "
+            f"{note_name!r} with exit code {exc.returncode}; stderr: {stderr}; "
+            "check Notes automation permission and that the Notes app can create notes"
+        )
+        raise RuntimeError(msg) from None
 
 
 def format_note_entry(
@@ -635,7 +660,7 @@ def unprocessed_screenshots(
             continue
 
         if cache.has_processed(path, checksum):
-            LOGGER.info("Skipping already processed screenshot %s", path)
+            LOGGER.info("Skipping duplicate screenshot %s", path)
             continue
 
         candidates.append(ScreenshotCandidate(path=path, checksum=checksum))
@@ -661,12 +686,14 @@ def run_once(
             pending = unprocessed_screenshots(screenshots, cache)
             LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
             for screenshot in pending:
+                LOGGER.info("Processing screenshot %s", screenshot.path)
                 text = process_screenshot(screenshot, ocr_engine=engine)
                 if text is None:
                     continue
 
                 if not text:
                     cache.mark_processed(screenshot.path, screenshot.checksum)
+                    LOGGER.info("Marked screenshot processed %s", screenshot.path)
                     continue
 
                 entry_text = format_note_entry(
@@ -677,11 +704,16 @@ def run_once(
                 try:
                     appender.append_entry(entry_text)
                 except Exception:
-                    LOGGER.exception("Apple Notes append failed for %s", screenshot.path)
+                    LOGGER.exception(
+                        "Apple Notes append failed for screenshot %s; "
+                        "the file was not marked processed and will be retried",
+                        screenshot.path,
+                    )
                     continue
 
                 LOGGER.info("Appended OCR text to Apple Notes for %s", screenshot.path)
                 cache.mark_processed(screenshot.path, screenshot.checksum)
+                LOGGER.info("Marked screenshot processed %s", screenshot.path)
         return 0
     finally:
         LOGGER.info("Finished scan cycle")
