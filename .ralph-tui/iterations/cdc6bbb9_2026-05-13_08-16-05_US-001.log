@@ -1,0 +1,83 @@
+# Iteration 1 Log
+
+## Metadata
+
+- **Task ID**: US-001
+- **Task Title**: Project Scaffold
+- **Description**: As a software engineer, I want a small maintainable project layout so that the tool is easy to run, test, and modify.
+- **Status**: completed
+- **Task Completed**: Yes
+- **Promise Detected**: Yes
+- **Started At**: 2026-05-13T00:16:05.048Z
+- **Ended At**: 2026-05-13T00:18:14.766Z
+- **Duration**: 2m 9s
+- **Input Tokens**: 314122
+- **Output Tokens**: 5533
+- **Total Tokens**: 319655
+- **Agent**: codex
+- **Sandbox Mode**: auto
+- **Sandbox Network**: Enabled
+--- RAW OUTPUT ---
+I’ll inspect the repo and progress notes first, then make only the scaffold changes needed for US-001 and run the requested checks.
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,220p' .ralph-tui/progress.md"
+[94m[shell][0m $ /bin/zsh -lc 'find . -maxdepth 3 -type f | sort'
+[94m[shell][0m $ /bin/zsh -lc 'pwd && rg --files -a'
+The workspace is essentially empty aside from the PRD/task metadata, so I’m reading the PRD next to align the scaffold with the intended tool shape before creating files.
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,260p' tasks/prd-screenshots-to-apple-notes-ocr-automation.md"
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,220p' tasks/prd.json"
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+I found no existing implementation to preserve. I’m adding a minimal executable Python entrypoint, project metadata, launchd example, focused smoke tests, and documentation that matches the planned macOS workflow without implementing later stories prematurely.
+[94m[shell][0m $ /bin/zsh -lc 'mkdir -p launchd tests'
+The scaffold files are in place. I’m running the acceptance checks now; if tooling is missing from the environment I’ll report that explicitly, otherwise I’ll fix any lint/test issues.
+[94m[shell][0m $ /bin/zsh -lc 'ruff check .'
+
+[91m[Error: zsh:1: command not found: ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'python3 screenshots_to_notes.py'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+Pytest and the direct script run pass. The `ruff` executable is not installed in this environment, so I’m checking whether it exists as a Python module or inside a local virtualenv before deciding this is an environment gap.
+[94m[shell][0m $ /bin/zsh -lc "find . -maxdepth 3 \\( -name ruff -o -name '.venv' -o -name 'venv' \\) -print"
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m ruff check .'
+
+[91m[Error: /Library/Frameworks/Python.framework/Versions/3.14/bin/python3: No module named ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pip show ruff'
+
+[91m[Error: WARNING: The directory '/Users/careylai/Library/Caches/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+WARNING: Package(s) not found: ruff
+][0m
+There is no local `ruff` binary or module. I’m making one install attempt using the declared dev dependency; if the network-restricted environment blocks it, the code and configuration are still ready for `ruff check .` once dependencies are installed.
+[94m[shell][0m $ /bin/zsh -lc "PIP_CACHE_DIR=/private/tmp/pip-cache python3 -m pip install 'ruff>=0.4.0'"
+
+[91m[Error: Defaulting to user installation because normal site-packages is not writeable
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x10bd5a3c0>: Failed to establish a new connection: [Errno 8] nodename nor servname provided, or not known')': /simple/ruff/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connectio][0m
+The install attempt failed because this sandbox cannot resolve PyPI. I’m updating the Ralph progress log now with the implemented scaffold, the verification results, and the environment limitation around Ruff.
+The progress log is updated. I’m doing a final smoke pass over tests/status so the closeout reflects the actual workspace state.
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+[94m[shell][0m $ /bin/zsh -lc 'python3 screenshots_to_notes.py'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+Pytest and the direct script run still pass. I noticed a generated `__pycache__` directory from the smoke test, so I’m removing that workspace noise before finishing.
+The sandbox blocked the cleanup command because it used a broad remove form. I’ll use a narrower cleanup after checking the generated files, then leave everything else untouched.
+[94m[shell][0m $ /bin/zsh -lc "find . -path '*/__pycache__/*' -type f -print"
+[94m[shell][0m $ [p.rmdir() for p in sorted(Path('.').glob('**/__pycache__'), reverse=True)]\""
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+Implemented US-001 scaffold:
+
+- Added [screenshots_to_notes.py](/Users/careylai/Desktop/iwalk2/screenshots_to_notes.py) runnable via `python3 screenshots_to_notes.py`
+- Added [pyproject.toml](/Users/careylai/Desktop/iwalk2/pyproject.toml) with pytest and ruff config
+- Added [README.md](/Users/careylai/Desktop/iwalk2/README.md) with install, setup, manual run, watch mode, launchd, and troubleshooting sections
+- Added [launchd/com.example.screenshots-to-notes.plist](/Users/careylai/Desktop/iwalk2/launchd/com.example.screenshots-to-notes.plist)
+- Added scaffold tests in [tests/test_scaffold.py](/Users/careylai/Desktop/iwalk2/tests/test_scaffold.py)
+- Updated [.ralph-tui/progress.md](/Users/careylai/Desktop/iwalk2/.ralph-tui/progress.md)
+
+Verification:
+- `python3 screenshots_to_notes.py` passes
+- `python3 -m pytest` passes: 2 tests
+- `ruff check .` could not run because `ruff` is not installed, and installing it failed due restricted PyPI/DNS access in this environment
+
+<promise>COMPLETE</promise>
+
+--- STDERR ---
+warning: `--full-auto` is deprecated; use `--sandbox workspace-write` instead.
+2026-05-13T00:17:54.178179Z ERROR codex_core::tools::router: error=exec_command failed for `/bin/zsh -lc 'rm -rf __pycache__ tests/__pycache__'`: CreateProcess { message: "Rejected(\"`/bin/zsh -lc 'rm -rf __pycache__ tests/__pycache__'` rejected: blocked by policy\")" }

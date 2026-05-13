@@ -3,10 +3,10 @@
   "sessionId": "cdc6bbb9-4816-48ad-ab87-72e21d5f800e",
   "status": "running",
   "startedAt": "2026-05-13T00:16:02.969Z",
-  "updatedAt": "2026-05-13T00:18:14.767Z",
-  "currentIteration": 0,
+  "updatedAt": "2026-05-13T00:20:24.068Z",
+  "currentIteration": 1,
   "maxIterations": 5,
-  "tasksCompleted": 0,
+  "tasksCompleted": 1,
   "isPaused": false,
   "agentPlugin": "codex",
   "trackerState": {
@@ -17,8 +17,8 @@
       {
         "id": "US-001",
         "title": "Project Scaffold",
-        "status": "open",
-        "completedInSession": false
+        "status": "completed",
+        "completedInSession": true
       },
       {
         "id": "US-002",
@@ -76,7 +76,18 @@
       }
     ]
   },
-  "iterations": [],
+  "iterations": [
+    {
+      "iteration": 1,
+      "status": "completed",
+      "taskId": "US-001",
+      "taskTitle": "Project Scaffold",
+      "taskCompleted": true,
+      "durationMs": 129718,
+      "startedAt": "2026-05-13T00:16:05.048Z",
+      "endedAt": "2026-05-13T00:18:14.766Z"
+    }
+  ],
   "skippedTaskIds": [],
   "cwd": "/Users/careylai/Desktop/iwalk2",
   "activeTaskIds": [],

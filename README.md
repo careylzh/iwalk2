@@ -45,6 +45,12 @@ Increase logging while debugging:
 python3 screenshots_to_notes.py --log-level DEBUG
 ```
 
+Scan a wider recent-history window:
+
+```sh
+python3 screenshots_to_notes.py --lookback-minutes 120
+```
+
 ## Watch Mode
 
 Run repeatedly every five minutes:
