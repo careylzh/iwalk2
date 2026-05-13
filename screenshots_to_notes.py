@@ -6,9 +6,11 @@ import argparse
 import hashlib
 import logging
 import platform
+import re
 import sqlite3
 import subprocess
 import time
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -23,6 +25,9 @@ DEFAULT_CACHE_PATH = Path.home() / ".screenshots-to-notes" / "processed.sqlite3"
 SUPPORTED_IMAGE_EXTENSIONS = frozenset({".jpeg", ".jpg", ".png", ".webp"})
 CHUNK_SIZE = 1024 * 1024
 ENTRY_DIVIDER = "----------------------------------------"
+MIN_TOPIC_WORDS = 5
+MIN_TAGS = 3
+MAX_TAGS = 7
 DEFAULT_RECOGNITION_LANGUAGES = (
     "en-US",
     "zh-Hans",
@@ -32,6 +37,113 @@ DEFAULT_RECOGNITION_LANGUAGES = (
     "fr-FR",
     "de-DE",
     "es-ES",
+)
+TOPIC_TOKEN_PATTERN = re.compile(r"[A-Za-z][A-Za-z'-]*")
+TOPIC_STOP_WORDS = frozenset(
+    {
+        "about",
+        "above",
+        "after",
+        "again",
+        "against",
+        "all",
+        "also",
+        "and",
+        "any",
+        "are",
+        "among",
+        "because",
+        "been",
+        "before",
+        "being",
+        "below",
+        "between",
+        "both",
+        "but",
+        "can",
+        "cannot",
+        "could",
+        "did",
+        "does",
+        "doing",
+        "don",
+        "down",
+        "during",
+        "each",
+        "for",
+        "from",
+        "further",
+        "had",
+        "has",
+        "have",
+        "having",
+        "her",
+        "here",
+        "hers",
+        "herself",
+        "him",
+        "himself",
+        "his",
+        "how",
+        "into",
+        "its",
+        "itself",
+        "just",
+        "more",
+        "most",
+        "not",
+        "now",
+        "off",
+        "only",
+        "our",
+        "other",
+        "ours",
+        "ourselves",
+        "out",
+        "over",
+        "own",
+        "same",
+        "she",
+        "should",
+        "some",
+        "such",
+        "than",
+        "that",
+        "the",
+        "their",
+        "theirs",
+        "them",
+        "themselves",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "too",
+        "under",
+        "until",
+        "use",
+        "very",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "who",
+        "whom",
+        "why",
+        "with",
+        "would",
+        "you",
+        "your",
+        "yours",
+        "yourself",
+        "yourselves",
+    },
 )
 
 
@@ -219,6 +331,37 @@ def clean_ocr_text(text: str) -> str:
         previous_blank = False
 
     return "\n".join(cleaned_lines).strip()
+
+
+def extract_topic_tags(
+    text: str,
+    *,
+    min_meaningful_words: int = MIN_TOPIC_WORDS,
+    max_tags: int = MAX_TAGS,
+) -> tuple[str, ...]:
+    """Return deterministic local topic tags for meaningful OCR text."""
+    words = [
+        token.strip("'-").lower()
+        for token in TOPIC_TOKEN_PATTERN.findall(text)
+        if len(token.strip("'-")) >= 3
+    ]
+    meaningful_words = [word for word in words if word not in TOPIC_STOP_WORDS]
+    if len(meaningful_words) < min_meaningful_words:
+        return ()
+
+    counts = Counter(meaningful_words)
+    first_seen: dict[str, int] = {}
+    for index, word in enumerate(meaningful_words):
+        first_seen.setdefault(word, index)
+    ranked_words = sorted(
+        counts,
+        key=lambda word: (-counts[word], first_seen[word], word),
+    )
+    tag_count = min(max_tags, len(ranked_words))
+    if tag_count < MIN_TAGS:
+        return ()
+
+    return tuple(ranked_words[:tag_count])
 
 
 class NativeVisionOCREngine:
@@ -528,6 +671,7 @@ def run_once(
             entry_text = format_note_entry(
                 screenshot_path=screenshot.path,
                 ocr_text=text,
+                topic_tags=extract_topic_tags(text),
             )
             try:
                 appender.append_entry(entry_text)

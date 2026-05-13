@@ -20,6 +20,8 @@ after each iteration and it's included in prompts for context.
 - Mark a screenshot processed only after every required downstream side effect
   succeeds; this preserves retry behavior for transient native integration
   failures.
+- Keep OCR text enrichment as pure functions that feed the note formatter so
+  extraction heuristics can be unit tested without touching OCR or Notes.
 
 ---
 
@@ -134,4 +136,29 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: US-006 tagging is not implemented yet, so US-005
     includes a stable `Topic Tags: (none)` field that later tag extraction can
     replace without changing the entry shape.
+---
+
+## 2026-05-13 - US-006
+- Implemented lightweight local topic tagging for OCR text using deterministic
+  tokenization, stop-word filtering, frequency ranking, and first-seen tie
+  breaking.
+- Wired generated topic tags into Apple Notes entries while preserving
+  `Topic Tags: (none)` for short or low-signal OCR text.
+- Added unit tests for tag extraction ranking, stop-word filtering, short-text
+  omission, and run-cycle note output.
+- Files changed: `screenshots_to_notes.py`, `tests/test_topic_tags.py`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 24 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: pure OCR enrichment functions keep deterministic text
+    heuristics easy to test independently from native OCR and Apple Notes side
+    effects.
+  - Gotchas encountered: first-seen tie breaking needs to preserve the first
+    occurrence explicitly; a dictionary comprehension over all tokens records
+    the last occurrence instead.
 ---
