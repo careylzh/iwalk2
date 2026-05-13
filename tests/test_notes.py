@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import subprocess
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -30,7 +30,7 @@ class FakeNotesAppender:
 
 def test_format_note_entry_includes_required_metadata(tmp_path: Path) -> None:
     screenshot_path = tmp_path / "Screenshot 2026-05-13.png"
-    timestamp = datetime(2026, 5, 13, 9, 8, 7, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 5, 13, 9, 8, 7, tzinfo=UTC)
 
     entry = screenshots_to_notes.format_note_entry(
         screenshot_path=screenshot_path,

@@ -7,7 +7,6 @@ import pytest
 
 import screenshots_to_notes
 
-
 NOW = 1_800_000_000.0
 
 

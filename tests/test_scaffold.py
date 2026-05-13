@@ -7,7 +7,6 @@ from pathlib import Path
 
 import screenshots_to_notes
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 

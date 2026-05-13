@@ -17,7 +17,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-
 LOGGER = logging.getLogger("screenshots_to_notes")
 DEFAULT_NOTE_NAME = "Screenshotted Notes"
 DEFAULT_LOOKBACK_MINUTES = 60.0
