@@ -3,10 +3,10 @@
   "sessionId": "cdc6bbb9-4816-48ad-ab87-72e21d5f800e",
   "status": "running",
   "startedAt": "2026-05-13T00:16:02.969Z",
-  "updatedAt": "2026-05-13T00:23:10.637Z",
-  "currentIteration": 2,
+  "updatedAt": "2026-05-13T00:27:14.615Z",
+  "currentIteration": 3,
   "maxIterations": 5,
-  "tasksCompleted": 2,
+  "tasksCompleted": 3,
   "isPaused": false,
   "agentPlugin": "codex",
   "trackerState": {
@@ -29,8 +29,8 @@
       {
         "id": "US-003",
         "title": "Duplicate Processing Protection",
-        "status": "open",
-        "completedInSession": false
+        "status": "completed",
+        "completedInSession": true
       },
       {
         "id": "US-004",
@@ -96,6 +96,16 @@
       "durationMs": 128198,
       "startedAt": "2026-05-13T00:18:15.869Z",
       "endedAt": "2026-05-13T00:20:24.067Z"
+    },
+    {
+      "iteration": 3,
+      "status": "completed",
+      "taskId": "US-003",
+      "taskTitle": "Duplicate Processing Protection",
+      "taskCompleted": true,
+      "durationMs": 165467,
+      "startedAt": "2026-05-13T00:20:25.169Z",
+      "endedAt": "2026-05-13T00:23:10.636Z"
     }
   ],
   "skippedTaskIds": [],

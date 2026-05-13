@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import logging
+import platform
 import sqlite3
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 
 LOGGER = logging.getLogger("screenshots_to_notes")
@@ -17,6 +19,16 @@ DEFAULT_LOOKBACK_MINUTES = 60.0
 DEFAULT_CACHE_PATH = Path.home() / ".screenshots-to-notes" / "processed.sqlite3"
 SUPPORTED_IMAGE_EXTENSIONS = frozenset({".jpeg", ".jpg", ".png", ".webp"})
 CHUNK_SIZE = 1024 * 1024
+DEFAULT_RECOGNITION_LANGUAGES = (
+    "en-US",
+    "zh-Hans",
+    "zh-Hant",
+    "ja-JP",
+    "ko-KR",
+    "fr-FR",
+    "de-DE",
+    "es-ES",
+)
 
 
 @dataclass(frozen=True)
@@ -25,6 +37,13 @@ class ScreenshotCandidate:
 
     path: Path
     checksum: str
+
+
+class OCREngine(Protocol):
+    """Extract OCR text from an image path."""
+
+    def extract_text(self, path: Path) -> str:
+        """Return extracted text, or an empty string when none is detectable."""
 
 
 def positive_float(value: str) -> float:
@@ -159,6 +178,157 @@ class ProcessedFileCache:
         self.connection.commit()
 
 
+def macos_major_version() -> int | None:
+    """Return the current macOS major version, or None outside macOS."""
+    version = platform.mac_ver()[0]
+    if not version:
+        return None
+
+    try:
+        return int(version.split(".", maxsplit=1)[0])
+    except ValueError:
+        LOGGER.warning("Could not parse macOS version %s", version)
+        return None
+
+
+def clean_ocr_text(text: str) -> str:
+    """Apply minimal OCR cleanup while preserving meaningful line breaks."""
+    cleaned_lines: list[str] = []
+    previous_blank = False
+
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        cleaned = " ".join(line.strip().split())
+        if not cleaned:
+            if cleaned_lines and not previous_blank:
+                cleaned_lines.append("")
+            previous_blank = True
+            continue
+
+        cleaned_lines.append(cleaned)
+        previous_blank = False
+
+    return "\n".join(cleaned_lines).strip()
+
+
+class NativeVisionOCREngine:
+    """OCR engine backed by macOS Vision through PyObjC."""
+
+    def __init__(
+        self,
+        recognition_languages: Sequence[str] = DEFAULT_RECOGNITION_LANGUAGES,
+    ) -> None:
+        self.recognition_languages = tuple(recognition_languages)
+
+    def extract_text(self, path: Path) -> str:
+        major_version = macos_major_version()
+        if major_version is not None and major_version < 13:
+            msg = "Native Vision OCR requires macOS Ventura 13 or newer"
+            raise RuntimeError(msg)
+
+        vision = self._load_vision_frameworks()
+        request = self._build_text_request(vision)
+        image_url = vision["NSURL"].fileURLWithPath_(str(path))
+        handler = vision["VNImageRequestHandler"].alloc().initWithURL_options_(
+            image_url,
+            {},
+        )
+
+        success, error = handler.performRequests_error_([request], None)
+        if not success:
+            msg = f"Vision OCR failed for {path}: {error}"
+            raise RuntimeError(msg)
+
+        lines = self._extract_lines_from_results(request.results() or [])
+        return clean_ocr_text("\n".join(lines))
+
+    def _load_vision_frameworks(self) -> dict[str, object]:
+        try:
+            from Foundation import NSURL  # type: ignore[import-not-found]
+            from Vision import (  # type: ignore[import-not-found]
+                VNImageRequestHandler,
+                VNRecognizeTextRequest,
+                VNRequestTextRecognitionLevelAccurate,
+            )
+        except ImportError as exc:
+            msg = "PyObjC Vision bindings are required for native macOS OCR"
+            raise RuntimeError(msg) from exc
+
+        return {
+            "NSURL": NSURL,
+            "VNImageRequestHandler": VNImageRequestHandler,
+            "VNRecognizeTextRequest": VNRecognizeTextRequest,
+            "VNRequestTextRecognitionLevelAccurate": VNRequestTextRecognitionLevelAccurate,
+        }
+
+    def _build_text_request(self, vision: dict[str, object]) -> object:
+        request = vision["VNRecognizeTextRequest"].alloc().init()
+        request.setRecognitionLevel_(vision["VNRequestTextRecognitionLevelAccurate"])
+        request.setUsesLanguageCorrection_(True)
+
+        languages = self._supported_recognition_languages(request)
+        if languages:
+            request.setRecognitionLanguages_(languages)
+
+        return request
+
+    def _supported_recognition_languages(self, request: object) -> tuple[str, ...]:
+        if not self.recognition_languages:
+            return ()
+
+        if hasattr(request, "supportedRecognitionLanguagesAndReturnError_"):
+            supported, error = request.supportedRecognitionLanguagesAndReturnError_(None)
+            if error is not None:
+                LOGGER.debug("Could not query Vision OCR languages: %s", error)
+                return self.recognition_languages
+
+            supported_languages = tuple(str(language) for language in supported or ())
+            supported_set = set(supported_languages)
+            filtered = tuple(
+                language
+                for language in self.recognition_languages
+                if language in supported_set
+            )
+            return filtered or supported_languages[:1]
+
+        return self.recognition_languages
+
+    @staticmethod
+    def _extract_lines_from_results(results: Sequence[object]) -> list[str]:
+        lines: list[str] = []
+        for observation in results:
+            candidates = observation.topCandidates_(1)
+            if not candidates:
+                continue
+
+            text = str(candidates[0].string())
+            cleaned = clean_ocr_text(text)
+            if cleaned:
+                lines.append(cleaned)
+
+        return lines
+
+
+def process_screenshot(
+    screenshot: ScreenshotCandidate,
+    *,
+    ocr_engine: OCREngine,
+) -> str | None:
+    """OCR one screenshot and return cleaned text, or None after failures."""
+    try:
+        text = ocr_engine.extract_text(screenshot.path)
+    except Exception:
+        LOGGER.exception("OCR failed for screenshot %s", screenshot.path)
+        return None
+
+    text = clean_ocr_text(text)
+    if not text:
+        LOGGER.info("Ignoring screenshot with no detectable text %s", screenshot.path)
+        return ""
+
+    LOGGER.info("OCR extracted text from screenshot %s", screenshot.path)
+    return text
+
+
 def recent_activity_time(path: Path) -> float:
     """Return the newest creation/modification timestamp for a path."""
     stat_result = path.stat()
@@ -243,21 +413,20 @@ def run_once(
     *,
     lookback_minutes: float = DEFAULT_LOOKBACK_MINUTES,
     cache_path: Path = DEFAULT_CACHE_PATH,
+    ocr_engine: OCREngine | None = None,
 ) -> int:
-    """Run one scan cycle.
-
-    OCR and Apple Notes integration are implemented in later user stories.
-    The processed-file cache is already wired here so each discovered screenshot
-    is processed only once for the same file contents.
-    """
+    """Run one scan cycle."""
     LOGGER.info("Starting scan cycle")
     screenshots = discover_screenshots(lookback_minutes=lookback_minutes)
     LOGGER.info("Discovered %d recent screenshot(s)", len(screenshots))
+    engine = NativeVisionOCREngine() if ocr_engine is None else ocr_engine
     with ProcessedFileCache(cache_path) as cache:
         pending = unprocessed_screenshots(screenshots, cache)
         LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
         for screenshot in pending:
-            cache.mark_processed(screenshot.path, screenshot.checksum)
+            text = process_screenshot(screenshot, ocr_engine=engine)
+            if text is not None:
+                cache.mark_processed(screenshot.path, screenshot.checksum)
     LOGGER.info("Finished scan cycle")
     return 0
 

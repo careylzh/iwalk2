@@ -15,6 +15,8 @@ after each iteration and it's included in prompts for context.
 - Keep duplicate detection separate from discovery: discover recent paths first,
   compute checksums only for candidates, then compare absolute path plus checksum
   in a small persistent SQLite cache.
+- Keep native integrations behind small injectable protocols/classes so unit
+  tests can mock OS behavior without importing platform-specific frameworks.
 
 ---
 
@@ -82,4 +84,28 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: CLI/script smoke tests need an explicit temporary
     `--cache-path` so test runs do not create persistent state in the user's
     home directory.
+---
+
+## 2026-05-13 - US-004
+- Implemented native macOS Vision OCR through PyObjC with lazy framework imports,
+  Ventura-or-newer validation, accurate recognition, language correction, and
+  multi-language recognition filtering when Vision exposes supported languages.
+- Added OCR text cleanup that trims whitespace noise while preserving line
+  breaks, ignores screenshots with no detected text, and logs OCR failures
+  without stopping the scan. Failed OCR attempts are left unmarked in the cache
+  so they can be retried; blank screenshots are marked processed.
+- Files changed: `screenshots_to_notes.py`, `tests/test_ocr.py`, `README.md`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 16 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: native macOS behavior stays testable when the PyObjC
+    implementation is hidden behind an injectable OCR engine protocol.
+  - Gotchas encountered: OCR failures and screenshots with no text should not
+    be collapsed into the same state; failures should be retried later, while
+    no-text screenshots can be safely ignored and cached.
 ---

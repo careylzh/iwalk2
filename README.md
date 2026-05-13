@@ -4,12 +4,12 @@ Small macOS automation tool for collecting text from recent screenshots into a
 single Apple Note named `Screenshotted Notes`.
 
 The current implementation provides the runnable command, test harness, lint
-configuration, launchd example, screenshot discovery, and duplicate protection.
-OCR and Apple Notes writes are implemented in later stories.
+configuration, launchd example, screenshot discovery, duplicate protection, and
+native macOS Vision OCR. Apple Notes writes are implemented in later stories.
 
 ## Installation
 
-Use Python 3.11 or newer.
+Use Python 3.11 or newer on macOS Ventura 13 or newer.
 
 ```sh
 python3 -m venv .venv
@@ -102,8 +102,8 @@ tail -f /tmp/screenshots-to-notes.err.log
 - Apple Notes automation permission denied: run the command manually once from
   Terminal, respond to the macOS prompt, then confirm access in Privacy &
   Security > Automation.
-- No OCR text detected: confirm the screenshot contains selectable-looking text
-  and retry with `--log-level DEBUG` after OCR support is implemented.
+- No OCR text detected: confirm the screenshot contains readable text and retry
+  with `--log-level DEBUG`.
 - PyObjC or Vision import failure: reinstall dependencies with
   `python3 -m pip install -e ".[dev]"` inside the virtual environment.
 - Duplicate entries: the processed-file cache stores each screenshot path and
