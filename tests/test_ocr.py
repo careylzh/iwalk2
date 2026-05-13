@@ -93,7 +93,9 @@ def test_process_screenshot_logs_ocr_failure_without_raising(
     )
     engine = FakeOCREngine(error=RuntimeError("vision failed"))
 
-    assert screenshots_to_notes.process_screenshot(screenshot, ocr_engine=engine) is None
+    assert (
+        screenshots_to_notes.process_screenshot(screenshot, ocr_engine=engine) is None
+    )
     assert "OCR failed for screenshot" in caplog.text
 
 

@@ -26,6 +26,8 @@ after each iteration and it's included in prompts for context.
   behavior, intervals, and interruption handling can be tested without waiting.
 - Wrap native integration failures in sanitized, actionable exceptions before
   logging so normal logs do not leak full OCR payloads through command args.
+- Cover operational examples such as launchd plists with lightweight parser
+  tests so documentation assets stay valid and aligned with supported CLI flags.
 
 ---
 
@@ -218,4 +220,33 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: `caplog` only captures `INFO` messages after setting
     the logger level explicitly, so logging assertions need targeted
     `caplog.set_level(..., logger=...)` setup.
+---
+
+## 2026-05-13 - US-009
+- Updated the launchd example to run the installed virtualenv Python against the
+  script in watch mode with a five-minute interval, explicit log level, working
+  directory, and stdout/stderr log paths.
+- Expanded README launchd instructions with copy/edit, bootstrap/kickstart,
+  bootout, legacy load/unload, launchctl state inspection, log tailing, unified
+  log streaming, and macOS Desktop, Documents, Apple Notes, and Automation
+  permission guidance.
+- Added a plist parsing test to keep the launchd example aligned with the
+  watch-mode CLI contract.
+- Files changed: `launchd/com.example.screenshots-to-notes.plist`, `README.md`,
+  `tests/test_scaffold.py`, `screenshots_to_notes.py`, `tests/test_ocr.py`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 34 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - Manual 88-column scan across Python sources passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: launchd examples should be covered by a lightweight
+    `plistlib` test so documentation assets stay parseable and tied to expected
+    CLI flags.
+  - Gotchas encountered: launchd does not expand `~` in plist paths, so the
+    example and docs need to be explicit about replacing placeholders with
+    absolute paths.
 ---

@@ -24,12 +24,17 @@ dependencies are pytest and ruff.
 ## Setup
 
 On macOS, grant the terminal or launchd runner the permissions needed for the
-final automation:
+automation:
 
-- Desktop and Documents access in System Settings > Privacy & Security > Files
-  and Folders, or Full Disk Access.
-- Notes automation access in System Settings > Privacy & Security > Automation
-  after macOS prompts for it.
+- Desktop and Documents: allow the app that runs the script to read these
+  folders in System Settings > Privacy & Security > Files and Folders, or grant
+  it Full Disk Access.
+- Apple Notes: open Notes at least once and keep it available for the automation
+  account.
+- Automation: run the command manually once from Terminal so macOS can prompt
+  for permission, then allow the runner to control Notes in System Settings >
+  Privacy & Security > Automation. For launchd, the runner may appear as Python,
+  Terminal, or `osascript` depending on how the job is started.
 
 ## Manual Run
 
@@ -69,7 +74,10 @@ Stop watch mode with `Ctrl-C`.
 
 ## launchd Setup
 
-Copy the example plist and edit the script path first:
+The example launchd job runs the script in watch mode every five minutes using
+`--watch --interval-minutes 5`. Copy it into your per-user LaunchAgents folder,
+then edit every `/Users/YOUR_USER/path/to/iwalk2` placeholder to an absolute path
+on your machine. launchd does not expand `~` in plist paths.
 
 ```sh
 mkdir -p ~/Library/LaunchAgents
@@ -80,21 +88,30 @@ open -a TextEdit ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
 Load and start it:
 
 ```sh
-launchctl load ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
-launchctl start com.example.screenshots-to-notes
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
+launchctl kickstart -k gui/$(id -u)/com.example.screenshots-to-notes
 ```
 
 Unload it:
 
 ```sh
-launchctl unload ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
 ```
 
-Inspect logs:
+Inspect job state and logs:
 
 ```sh
+launchctl print gui/$(id -u)/com.example.screenshots-to-notes
 tail -f /tmp/screenshots-to-notes.out.log
 tail -f /tmp/screenshots-to-notes.err.log
+log stream --predicate 'process == "python" OR process == "osascript"' --style compact
+```
+
+Older macOS releases may use the legacy load/unload commands:
+
+```sh
+launchctl load ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
+launchctl unload ~/Library/LaunchAgents/com.example.screenshots-to-notes.plist
 ```
 
 ## Troubleshooting

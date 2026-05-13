@@ -195,7 +195,9 @@ def log_level(value: str) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Extract text from recent screenshots and append it to Apple Notes.",
+        description=(
+            "Extract text from recent screenshots and append it to Apple Notes."
+        ),
     )
     parser.add_argument(
         "--watch",
@@ -421,7 +423,9 @@ class NativeVisionOCREngine:
             "NSURL": NSURL,
             "VNImageRequestHandler": VNImageRequestHandler,
             "VNRecognizeTextRequest": VNRecognizeTextRequest,
-            "VNRequestTextRecognitionLevelAccurate": VNRequestTextRecognitionLevelAccurate,
+            "VNRequestTextRecognitionLevelAccurate": (
+                VNRequestTextRecognitionLevelAccurate
+            ),
         }
 
     def _build_text_request(self, vision: dict[str, object]) -> object:
@@ -440,7 +444,9 @@ class NativeVisionOCREngine:
             return ()
 
         if hasattr(request, "supportedRecognitionLanguagesAndReturnError_"):
-            supported, error = request.supportedRecognitionLanguagesAndReturnError_(None)
+            supported, error = request.supportedRecognitionLanguagesAndReturnError_(
+                None,
+            )
             if error is not None:
                 LOGGER.debug("Could not query Vision OCR languages: %s", error)
                 return self.recognition_languages
@@ -510,7 +516,11 @@ end run
         append_to_apple_notes(entry_text, note_name=self.note_name)
 
 
-def append_to_apple_notes(entry_text: str, *, note_name: str = DEFAULT_NOTE_NAME) -> None:
+def append_to_apple_notes(
+    entry_text: str,
+    *,
+    note_name: str = DEFAULT_NOTE_NAME,
+) -> None:
     """Append text to Apple Notes by invoking osascript."""
     try:
         subprocess.run(
@@ -681,7 +691,9 @@ def run_once(
         screenshots = discover_screenshots(lookback_minutes=lookback_minutes)
         LOGGER.info("Discovered %d recent screenshot(s)", len(screenshots))
         engine = NativeVisionOCREngine() if ocr_engine is None else ocr_engine
-        appender = AppleScriptNotesAppender() if notes_appender is None else notes_appender
+        appender = (
+            AppleScriptNotesAppender() if notes_appender is None else notes_appender
+        )
         with ProcessedFileCache(cache_path) as cache:
             pending = unprocessed_screenshots(screenshots, cache)
             LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
