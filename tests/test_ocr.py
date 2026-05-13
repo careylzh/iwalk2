@@ -18,6 +18,17 @@ class FakeOCREngine:
         return self.text
 
 
+class FakeNotesAppender:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.entries: list[str] = []
+
+    def append_entry(self, entry_text: str) -> None:
+        self.entries.append(entry_text)
+        if self.error is not None:
+            raise self.error
+
+
 class FakeRequest:
     def __init__(self, supported_languages: tuple[str, ...]) -> None:
         self.supported_languages = supported_languages
@@ -102,14 +113,17 @@ def test_run_once_uses_mockable_ocr_engine_and_marks_processed(
     )
 
     cache_path = tmp_path / "cache.sqlite3"
+    appender = FakeNotesAppender()
     assert (
         screenshots_to_notes.run_once(
             cache_path=cache_path,
             ocr_engine=engine,
+            notes_appender=appender,
         )
         == 0
     )
     assert engine.paths == [screenshot_path]
+    assert len(appender.entries) == 1
 
     with screenshots_to_notes.ProcessedFileCache(cache_path) as cache:
         assert cache.has_processed(screenshot_path, checksum)
@@ -135,6 +149,7 @@ def test_run_once_does_not_mark_ocr_failures_processed(
         screenshots_to_notes.run_once(
             cache_path=cache_path,
             ocr_engine=engine,
+            notes_appender=FakeNotesAppender(),
         )
         == 0
     )

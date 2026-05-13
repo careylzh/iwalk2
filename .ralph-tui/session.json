@@ -3,10 +3,10 @@
   "sessionId": "cdc6bbb9-4816-48ad-ab87-72e21d5f800e",
   "status": "running",
   "startedAt": "2026-05-13T00:16:02.969Z",
-  "updatedAt": "2026-05-13T00:27:14.615Z",
-  "currentIteration": 3,
+  "updatedAt": "2026-05-13T00:29:58.968Z",
+  "currentIteration": 4,
   "maxIterations": 5,
-  "tasksCompleted": 3,
+  "tasksCompleted": 4,
   "isPaused": false,
   "agentPlugin": "codex",
   "trackerState": {
@@ -35,8 +35,8 @@
       {
         "id": "US-004",
         "title": "Native macOS Vision OCR",
-        "status": "open",
-        "completedInSession": false
+        "status": "completed",
+        "completedInSession": true
       },
       {
         "id": "US-005",
@@ -106,6 +106,16 @@
       "durationMs": 165467,
       "startedAt": "2026-05-13T00:20:25.169Z",
       "endedAt": "2026-05-13T00:23:10.636Z"
+    },
+    {
+      "iteration": 4,
+      "status": "completed",
+      "taskId": "US-004",
+      "taskTitle": "Native macOS Vision OCR",
+      "taskCompleted": true,
+      "durationMs": 242869,
+      "startedAt": "2026-05-13T00:23:11.745Z",
+      "endedAt": "2026-05-13T00:27:14.614Z"
     }
   ],
   "skippedTaskIds": [],

@@ -7,18 +7,22 @@ import hashlib
 import logging
 import platform
 import sqlite3
+import subprocess
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
 
 LOGGER = logging.getLogger("screenshots_to_notes")
+DEFAULT_NOTE_NAME = "Screenshotted Notes"
 DEFAULT_LOOKBACK_MINUTES = 60.0
 DEFAULT_CACHE_PATH = Path.home() / ".screenshots-to-notes" / "processed.sqlite3"
 SUPPORTED_IMAGE_EXTENSIONS = frozenset({".jpeg", ".jpg", ".png", ".webp"})
 CHUNK_SIZE = 1024 * 1024
+ENTRY_DIVIDER = "----------------------------------------"
 DEFAULT_RECOGNITION_LANGUAGES = (
     "en-US",
     "zh-Hans",
@@ -44,6 +48,13 @@ class OCREngine(Protocol):
 
     def extract_text(self, path: Path) -> str:
         """Return extracted text, or an empty string when none is detectable."""
+
+
+class NotesAppender(Protocol):
+    """Append text entries to a notes destination."""
+
+    def append_entry(self, entry_text: str) -> None:
+        """Append one already-formatted note entry."""
 
 
 def positive_float(value: str) -> float:
@@ -308,6 +319,86 @@ class NativeVisionOCREngine:
         return lines
 
 
+class AppleScriptNotesAppender:
+    """Apple Notes appender backed by AppleScript through osascript."""
+
+    APPLESCRIPT = """
+on run argv
+    set noteTitle to item 1 of argv
+    set entryText to item 2 of argv
+
+    tell application "Notes"
+        set targetNote to missing value
+        repeat with candidateNote in notes
+            if name of candidateNote is noteTitle then
+                set targetNote to candidateNote
+                exit repeat
+            end if
+        end repeat
+
+        if targetNote is missing value then
+            set targetNote to make new note with properties {name:noteTitle, body:""}
+        end if
+
+        set existingBody to body of targetNote
+        if existingBody is missing value then
+            set existingBody to ""
+        end if
+
+        set body of targetNote to existingBody & return & entryText
+    end tell
+end run
+""".strip()
+
+    def __init__(self, note_name: str = DEFAULT_NOTE_NAME) -> None:
+        self.note_name = note_name
+
+    def append_entry(self, entry_text: str) -> None:
+        append_to_apple_notes(entry_text, note_name=self.note_name)
+
+
+def append_to_apple_notes(entry_text: str, *, note_name: str = DEFAULT_NOTE_NAME) -> None:
+    """Append text to Apple Notes by invoking osascript."""
+    subprocess.run(
+        [
+            "osascript",
+            "-e",
+            AppleScriptNotesAppender.APPLESCRIPT,
+            note_name,
+            entry_text,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def format_note_entry(
+    *,
+    screenshot_path: Path,
+    ocr_text: str,
+    topic_tags: Sequence[str] = (),
+    timestamp: datetime | None = None,
+) -> str:
+    """Build the plain-text payload appended to Apple Notes."""
+    entry_time = datetime.now().astimezone() if timestamp is None else timestamp
+    formatted_timestamp = entry_time.isoformat(timespec="seconds")
+    formatted_tags = ", ".join(topic_tags) if topic_tags else "(none)"
+
+    return "\n".join(
+        (
+            ENTRY_DIVIDER,
+            f"Timestamp: {formatted_timestamp}",
+            f"Filename: {screenshot_path.name}",
+            f"Topic Tags: {formatted_tags}",
+            "",
+            "OCR Text:",
+            clean_ocr_text(ocr_text),
+            ENTRY_DIVIDER,
+        ),
+    )
+
+
 def process_screenshot(
     screenshot: ScreenshotCandidate,
     *,
@@ -414,19 +505,38 @@ def run_once(
     lookback_minutes: float = DEFAULT_LOOKBACK_MINUTES,
     cache_path: Path = DEFAULT_CACHE_PATH,
     ocr_engine: OCREngine | None = None,
+    notes_appender: NotesAppender | None = None,
 ) -> int:
     """Run one scan cycle."""
     LOGGER.info("Starting scan cycle")
     screenshots = discover_screenshots(lookback_minutes=lookback_minutes)
     LOGGER.info("Discovered %d recent screenshot(s)", len(screenshots))
     engine = NativeVisionOCREngine() if ocr_engine is None else ocr_engine
+    appender = AppleScriptNotesAppender() if notes_appender is None else notes_appender
     with ProcessedFileCache(cache_path) as cache:
         pending = unprocessed_screenshots(screenshots, cache)
         LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
         for screenshot in pending:
             text = process_screenshot(screenshot, ocr_engine=engine)
-            if text is not None:
+            if text is None:
+                continue
+
+            if not text:
                 cache.mark_processed(screenshot.path, screenshot.checksum)
+                continue
+
+            entry_text = format_note_entry(
+                screenshot_path=screenshot.path,
+                ocr_text=text,
+            )
+            try:
+                appender.append_entry(entry_text)
+            except Exception:
+                LOGGER.exception("Apple Notes append failed for %s", screenshot.path)
+                continue
+
+            LOGGER.info("Appended OCR text to Apple Notes for %s", screenshot.path)
+            cache.mark_processed(screenshot.path, screenshot.checksum)
     LOGGER.info("Finished scan cycle")
     return 0
 

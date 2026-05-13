@@ -17,6 +17,9 @@ after each iteration and it's included in prompts for context.
   in a small persistent SQLite cache.
 - Keep native integrations behind small injectable protocols/classes so unit
   tests can mock OS behavior without importing platform-specific frameworks.
+- Mark a screenshot processed only after every required downstream side effect
+  succeeds; this preserves retry behavior for transient native integration
+  failures.
 
 ---
 
@@ -108,4 +111,27 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: OCR failures and screenshots with no text should not
     be collapsed into the same state; failures should be retried later, while
     no-text screenshots can be safely ignored and cached.
+---
+
+## 2026-05-13 - US-005
+- Implemented Apple Notes append integration through an isolated AppleScript
+  adapter invoked with `osascript`.
+- Added note-entry formatting with divider lines, timestamp, original filename,
+  topic tags placeholder, OCR text, and closing divider.
+- Wired scan processing so OCR text is appended before marking a screenshot
+  processed; Apple Notes failures are logged and left uncached for retry.
+- Files changed: `screenshots_to_notes.py`, `tests/test_notes.py`,
+  `tests/test_ocr.py`, `README.md`, `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 20 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: treat external side effects as part of successful
+    processing and update the processed cache only after those effects return.
+  - Gotchas encountered: US-006 tagging is not implemented yet, so US-005
+    includes a stable `Topic Tags: (none)` field that later tag extraction can
+    replace without changing the entry shape.
 ---

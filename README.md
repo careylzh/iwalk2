@@ -4,8 +4,8 @@ Small macOS automation tool for collecting text from recent screenshots into a
 single Apple Note named `Screenshotted Notes`.
 
 The current implementation provides the runnable command, test harness, lint
-configuration, launchd example, screenshot discovery, duplicate protection, and
-native macOS Vision OCR. Apple Notes writes are implemented in later stories.
+configuration, launchd example, screenshot discovery, duplicate protection,
+native macOS Vision OCR, and Apple Notes append integration.
 
 ## Installation
 

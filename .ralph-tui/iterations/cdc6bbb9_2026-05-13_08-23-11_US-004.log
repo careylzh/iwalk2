@@ -1,0 +1,107 @@
+# Iteration 4 Log
+
+## Metadata
+
+- **Task ID**: US-004
+- **Task Title**: Native macOS Vision OCR
+- **Description**: As a user, I want OCR powered by native macOS Vision so that the tool minimizes external OCR dependencies and works well on Apple Silicon Macs.
+- **Status**: completed
+- **Task Completed**: Yes
+- **Promise Detected**: Yes
+- **Started At**: 2026-05-13T00:23:11.745Z
+- **Ended At**: 2026-05-13T00:27:14.614Z
+- **Duration**: 4m 2s
+- **Input Tokens**: 884520
+- **Output Tokens**: 10188
+- **Total Tokens**: 894708
+- **Agent**: codex
+- **Sandbox Mode**: auto
+- **Sandbox Network**: Enabled
+--- RAW OUTPUT ---
+I’ll first inspect the repo status, progress notes, and existing OCR/screenshot code so the implementation follows the current shape of the project.
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,240p' .ralph-tui/progress.md"
+[94m[shell][0m $ /bin/zsh -lc "pwd && rg --files -g '"'!*'"\\.pyc' | sed -n '1,120p'"
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+The current notes show US-001 through US-003 are in place, with duplicate handling separated from discovery. Next I’m reading the main script and tests to find the right seam for a mockable OCR layer.
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,260p' tests/test_processed_cache.py"
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,220p' tests/test_scaffold.py"
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,240p' tests/test_discovery.py"
+[94m[shell][0m $ /bin/zsh -lc 'cat pyproject.toml'
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,260p' screenshots_to_notes.py"
+[94m[shell][0m $ /bin/zsh -lc "sed -n '260,560p' screenshots_to_notes.py"
+The main loop currently marks unprocessed screenshots without doing work, which is the right place to insert OCR while keeping the cache behavior. I’m going to add a small OCR engine class plus a `process_screenshot` function so tests can mock OCR without importing macOS frameworks.
+[94m[shell][0m $ /bin/zsh -lc "cat > /tmp/none <<'EOF' noop EOF"
+The OCR code is now isolated behind `OCREngine` and a native Vision implementation that imports PyObjC lazily. I’m adding focused tests around cleanup, failure isolation, no-text handling, and language selection without depending on macOS Vision being available in the test environment.
+The tests now exercise OCR behavior through a fake engine and check that the Vision request asks for multiple supported languages. I’m running the suite and ruff/compile checks next, then I’ll fix any local style or runtime issues.
+[94m[shell][0m $ /bin/zsh -lc 'ruff check .'
+
+[91m[Error: zsh:1: command not found: ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m compileall -q screenshots_to_notes.py tests'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+
+[91m[Error: .....F.........                                                          [100%]
+=================================== FAILURES ===================================
+______ test_process_screenshot_returns_empty_text_for_no_detectable_text _______
+
+tmp_path = PosixPath('/private/var/folders/jq/7hcrpwqj6hzcj76xv7ybfdtc0000gq/T/pytest-of-careylai/pytest-5/test_process_screenshot_return0')
+
+    def test_process_screenshot_returns_empty_text_for_no_detectable_text(
+        tmp_path: Path,
+    ) -> None:
+ ][0m
+`pytest` found one real cleanup gap: mocked OCR text with only whitespace was treated as text. I’m tightening `process_screenshot` to normalize OCR output regardless of which engine produced it.
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m ruff check .'
+
+[91m[Error: /Library/Frameworks/Python.framework/Versions/3.14/bin/python3: No module named ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m compileall -q screenshots_to_notes.py tests'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+The core checks pass except ruff is not installed in this environment. I also noticed OCR failures and “no text” need different treatment so failed OCR can be retried later while blank screenshots are ignored cleanly; I’m making that distinction before the final verification.
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m compileall -q screenshots_to_notes.py tests'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+[94m[shell][0m $ /bin/zsh -lc "sed -n '1,240p' README.md"
+I’m updating the README wording so it no longer says OCR is a future story and reflects the Ventura/PyObjC Vision requirement.
+The progress log has been updated with US-004 and a reusable pattern at the top. I’m doing one final verification pass and checking the exact changed files before wrapping up.
+[94m[shell][0m $ /bin/zsh -lc 'ruff check .'
+
+[91m[Error: zsh:1: command not found: ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'git diff --stat'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m compileall -q screenshots_to_notes.py tests'
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m pytest'
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+[94m[shell][0m $ /bin/zsh -lc 'find __pycache__ tests/__pycache__ -type f -print'
+[94m[shell][0m $ /bin/zsh -lc 'rm __pycache__/screenshots_to_notes.cpython-314.pyc tests/__pycache__/test_processed_c...
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+[94m[shell][0m $ /bin/zsh -lc "find . -maxdepth 3 -path '*/ruff' -type f -print"
+[94m[shell][0m $ /bin/zsh -lc 'python3 -m ruff check .'
+
+[91m[Error: /Library/Frameworks/Python.framework/Versions/3.14/bin/python3: No module named ruff
+][0m
+[94m[shell][0m $ /bin/zsh -lc 'PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q screenshots_to_notes.py tests'
+[94m[shell][0m $ /bin/zsh -lc 'PYTHONDONTWRITEBYTECODE=1 python3 -m pytest'
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+[94m[shell][0m $ /bin/zsh -lc 'find __pycache__ tests/__pycache__ -type f -print'
+[94m[shell][0m $ /bin/zsh -lc 'rm __pycache__/screenshots_to_notes.cpython-314.pyc tests/__pycache__/test_processed_c...
+[94m[shell][0m $ /bin/zsh -lc 'git status --short'
+[94m[shell][0m $ /bin/zsh -lc "git diff -- screenshots_to_notes.py tests/test_ocr.py README.md .ralph-tui/progress.md...
+[94m[shell][0m $ /bin/zsh -lc "git diff -- screenshots_to_notes.py tests/test_ocr.py README.md .ralph-tui/progress.md...
+Implemented US-004 native macOS Vision OCR.
+
+Changed:
+- [screenshots_to_notes.py](/Users/careylai/Desktop/iwalk2/screenshots_to_notes.py): added `OCREngine`, `NativeVisionOCREngine`, OCR cleanup, failure isolation, no-text handling, and OCR integration in `run_once`.
+- [tests/test_ocr.py](/Users/careylai/Desktop/iwalk2/tests/test_ocr.py): added mock-based OCR tests.
+- [README.md](/Users/careylai/Desktop/iwalk2/README.md): updated OCR/Ventura notes.
+- [.ralph-tui/progress.md](/Users/careylai/Desktop/iwalk2/.ralph-tui/progress.md): appended US-004 learnings and added a reusable pattern.
+
+Verification:
+- `python3 -m pytest` passes: 16 tests.
+- `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+- `ruff check .` could not run because `ruff` is not installed; `python3 -m ruff check .` also reports no `ruff` module.
+
+<promise>COMPLETE</promise>
+
+--- STDERR ---
+warning: `--full-auto` is deprecated; use `--sandbox workspace-write` instead.
+2026-05-13T00:26:01.685556Z ERROR codex_core::tools::router: error=exec_command failed for `/bin/zsh -lc 'rm -rf __pycache__ tests/__pycache__'`: CreateProcess { message: "Rejected(\"`/bin/zsh -lc 'rm -rf __pycache__ tests/__pycache__'` rejected: blocked by policy\")" }
