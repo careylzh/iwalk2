@@ -90,7 +90,7 @@ def test_main_passes_lookback_minutes_to_scan(
 ) -> None:
     seen_lookbacks: list[float] = []
 
-    def fake_run_once(*, lookback_minutes: float) -> int:
+    def fake_run_once(*, lookback_minutes: float, cache_path: Path) -> int:
         seen_lookbacks.append(lookback_minutes)
         return 0
 

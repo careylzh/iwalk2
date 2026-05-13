@@ -12,6 +12,9 @@ after each iteration and it's included in prompts for context.
 - Keep filesystem discovery testable by accepting injectable roots and current
   time values, while defaulting runtime behavior to user directories and
   `time.time()`.
+- Keep duplicate detection separate from discovery: discover recent paths first,
+  compute checksums only for candidates, then compare absolute path plus checksum
+  in a small persistent SQLite cache.
 
 ---
 
@@ -54,4 +57,29 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: macOS creation time is not portable to control in unit
     tests, so age tests set modification times in the future relative to the
     test clock and discovery uses the newer of creation/modification time.
+---
+
+## 2026-05-13 - US-003
+- Implemented persistent duplicate protection with a SQLite processed-file cache
+  storing absolute file path, SHA-256 checksum, and processed timestamp.
+- Added cache-aware scan filtering so first-time screenshots are processed,
+  same-path/same-checksum screenshots are skipped, and changed files are eligible
+  for reprocessing when discovery still includes them in the lookback window.
+- Added `--cache-path` CLI support and documented the cache behavior.
+- Files changed: `screenshots_to_notes.py`, `tests/test_processed_cache.py`,
+  `tests/test_discovery.py`, `tests/test_scaffold.py`, `README.md`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 10 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: keeping discovery and duplicate filtering as separate
+    functions makes checksum/cache behavior easy to unit test without touching
+    the filesystem search window.
+  - Gotchas encountered: CLI/script smoke tests need an explicit temporary
+    `--cache-path` so test runs do not create persistent state in the user's
+    home directory.
 ---

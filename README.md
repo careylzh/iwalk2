@@ -3,9 +3,9 @@
 Small macOS automation tool for collecting text from recent screenshots into a
 single Apple Note named `Screenshotted Notes`.
 
-The current scaffold provides the runnable command, test harness, lint
-configuration, and launchd example. Screenshot discovery, OCR, duplicate
-protection, and Apple Notes writes are implemented in later stories.
+The current implementation provides the runnable command, test harness, lint
+configuration, launchd example, screenshot discovery, and duplicate protection.
+OCR and Apple Notes writes are implemented in later stories.
 
 ## Installation
 
@@ -49,6 +49,12 @@ Scan a wider recent-history window:
 
 ```sh
 python3 screenshots_to_notes.py --lookback-minutes 120
+```
+
+Use a custom processed-file cache location:
+
+```sh
+python3 screenshots_to_notes.py --cache-path /tmp/screenshots-cache.sqlite3
 ```
 
 ## Watch Mode
@@ -100,8 +106,8 @@ tail -f /tmp/screenshots-to-notes.err.log
   and retry with `--log-level DEBUG` after OCR support is implemented.
 - PyObjC or Vision import failure: reinstall dependencies with
   `python3 -m pip install -e ".[dev]"` inside the virtual environment.
-- Duplicate entries: later duplicate protection will store processed-file state;
-  until then, avoid running multiple copies of the tool at the same time.
+- Duplicate entries: the processed-file cache stores each screenshot path and
+  SHA-256 checksum. Use `--cache-path` to inspect or isolate a specific cache.
 - launchd not running: confirm the plist script path is absolute and valid, then
   inspect `/tmp/screenshots-to-notes.err.log`.
 - Desktop or Documents privacy issues: grant the running app Full Disk Access or
