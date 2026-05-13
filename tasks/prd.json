@@ -1,0 +1,221 @@
+{
+  "name": "Screenshots to Apple Notes OCR Automation",
+  "branchName": "feature/screenshots-to-apple-notes-ocr-automation",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Project Scaffold",
+      "description": "As a software engineer, I want a small maintainable project layout so that the tool is easy to run, test, and modify.",
+      "acceptanceCriteria": [
+        "Create a small project structure with screenshots_to_notes.py, README.md, launchd/com.example.screenshots-to-notes.plist, tests/, and pyproject.toml.",
+        "pyproject.toml configures ruff and pytest.",
+        "README includes installation, setup, manual run, watch mode, launchd setup, and troubleshooting sections.",
+        "The script is runnable with python3 screenshots_to_notes.py.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "dependsOn": [],
+      "completionNotes": "Completed by agent"
+    },
+    {
+      "id": "US-002",
+      "title": "Screenshot Discovery",
+      "description": "As a user, I want the tool to find recent screenshots in Desktop and Documents so that new screenshot content is captured automatically.",
+      "acceptanceCriteria": [
+        "Scan ~/Desktop and ~/Documents.",
+        "Include files with extensions .png, .jpg, .jpeg, and .webp.",
+        "Only consider files created or modified within the last 60 minutes by default.",
+        "Support a CLI option to override the lookback window in minutes.",
+        "Skip directories and unreadable files without crashing.",
+        "Unit tests cover extension filtering, age filtering, and unreadable-file handling.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": [
+        "US-001"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Duplicate Processing Protection",
+      "description": "As a user, I want each screenshot processed only once so that Apple Notes does not receive repeated OCR entries.",
+      "acceptanceCriteria": [
+        "Maintain a persistent SQLite database or processed-file cache.",
+        "Store enough metadata to detect duplicate content, including file path and checksum/hash.",
+        "Skip files already processed with the same checksum.",
+        "Re-process a file if its checksum changes and it is still within the lookback window.",
+        "Unit tests cover first-time processing, duplicate skipping, and changed-file reprocessing.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Native macOS Vision OCR",
+      "description": "As a user, I want OCR powered by native macOS Vision so that the tool minimizes external OCR dependencies and works well on Apple Silicon Macs.",
+      "acceptanceCriteria": [
+        "Use Python 3 with PyObjC bindings to call macOS Vision OCR APIs.",
+        "Support macOS Ventura or newer.",
+        "Preserve line breaks reasonably when returning OCR text.",
+        "Ignore screenshots with no detectable text.",
+        "Request multiple-language recognition where supported by Vision.",
+        "Clean OCR noise minimally without removing meaningful content.",
+        "OCR failures are logged and do not stop the whole run.",
+        "Tests isolate OCR behavior behind a function or class that can be mocked.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Apple Notes Append Integration",
+      "description": "As a user, I want OCR text appended to a note named Screenshotted Notes so that all extracted screenshot knowledge lands in one searchable place.",
+      "acceptanceCriteria": [
+        "Integrate with Apple Notes using AppleScript invoked through osascript.",
+        "Keep AppleScript interaction isolated behind a Python function or adapter.",
+        "Automatically create the note if it does not exist.",
+        "Append entries to the existing note without replacing prior content.",
+        "Each entry includes divider line, timestamp, original filename, topic tags, extracted OCR text, and closing divider line.",
+        "Apple Notes failures are logged and do not mark the screenshot as successfully processed.",
+        "Tests mock the AppleScript adapter and verify append payload formatting.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "dependsOn": [
+        "US-001",
+        "US-004"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Topic Tagging",
+      "description": "As a user, I want simple automatic topic tags added to each OCR entry so that the note is easier to scan and search.",
+      "acceptanceCriteria": [
+        "Implement lightweight local topic tagging without external AI services.",
+        "Generate tags from OCR text using deterministic keyword extraction or frequency-based heuristics.",
+        "Limit tags to a small readable set, such as 3-7 tags.",
+        "Omit tags when there is not enough meaningful text.",
+        "Include tags in the appended Apple Notes entry.",
+        "Unit tests cover tag extraction, stop-word filtering, and short-text behavior.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "dependsOn": [
+        "US-001",
+        "US-004"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Runtime Modes",
+      "description": "As a user, I want to run the tool manually or continuously so that it fits both ad hoc and background workflows.",
+      "acceptanceCriteria": [
+        "Default mode runs one scan and exits.",
+        "Provide --watch mode that repeats every N minutes.",
+        "Provide a CLI option such as --interval-minutes.",
+        "Validate interval values and fail clearly for invalid input.",
+        "Log each scan cycle start and finish.",
+        "Watch mode handles keyboard interruption cleanly.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005"
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "Logging and Error Handling",
+      "description": "As a user, I want useful logs so that OCR, discovery, and Apple Notes issues are diagnosable.",
+      "acceptanceCriteria": [
+        "Log processed files.",
+        "Log skipped duplicates at debug or info level.",
+        "Log OCR failures with filename and exception context.",
+        "Log Apple Notes failures with actionable context.",
+        "Support a CLI option for log level.",
+        "Avoid printing sensitive full OCR text in normal logs.",
+        "Tests verify failure paths do not crash the full run.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005"
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "launchd Support",
+      "description": "As a user, I want a launchd plist example so that the automation can run on a schedule in the background.",
+      "acceptanceCriteria": [
+        "Provide launchd/com.example.screenshots-to-notes.plist.",
+        "The plist runs the Python script in watch mode or scheduled mode.",
+        "README documents how to copy, load, unload, and inspect launchd logs.",
+        "README explains required macOS permissions for Desktop, Documents, Apple Notes, and Automation access.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "dependsOn": [
+        "US-007",
+        "US-008"
+      ]
+    },
+    {
+      "id": "US-010",
+      "title": "Documentation and Troubleshooting",
+      "description": "As a user, I want clear setup and troubleshooting instructions so that I can get the tool working on macOS without guessing.",
+      "acceptanceCriteria": [
+        "README includes dependency installation instructions for Python 3, PyObjC, pytest, and ruff.",
+        "README explains macOS permissions prompts and where to grant permissions.",
+        "README includes manual run examples.",
+        "README includes watch-mode examples.",
+        "README includes launchd setup.",
+        "README includes troubleshooting for Apple Notes automation permission denied, no OCR text detected, PyObjC/Vision import failure, duplicate entries, launchd not running, and Desktop/Documents privacy permission issues.",
+        "ruff check . passes",
+        "python3 -m pytest passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "dependsOn": [
+        "US-001",
+        "US-007",
+        "US-008",
+        "US-009"
+      ]
+    }
+  ],
+  "metadata": {
+    "updatedAt": "2026-05-13T00:18:14.767Z"
+  }
+}
