@@ -22,6 +22,8 @@ after each iteration and it's included in prompts for context.
   failures.
 - Keep OCR text enrichment as pure functions that feed the note formatter so
   extraction heuristics can be unit tested without touching OCR or Notes.
+- Keep continuous runtime loops behind injectable scan/sleep helpers so watch
+  behavior, intervals, and interruption handling can be tested without waiting.
 
 ---
 
@@ -161,4 +163,30 @@ after each iteration and it's included in prompts for context.
   - Gotchas encountered: first-seen tie breaking needs to preserve the first
     occurrence explicitly; a dictionary comprehension over all tokens records
     the last occurrence instead.
+---
+
+## 2026-05-13 - US-007
+- Implemented runtime mode coverage for one-shot and continuous watch
+  workflows, including a testable watch loop that repeats scans at the
+  configured `--interval-minutes` cadence and exits cleanly on keyboard
+  interruption.
+- Tightened scan cycle logging so every cycle logs start and finish, with the
+  finish log emitted through a `finally` block.
+- Added validation tests for invalid interval input and CLI wiring tests for
+  default mode, watch mode, interval propagation, cycle logging, and Ctrl-C
+  handling.
+- Files changed: `screenshots_to_notes.py`, `tests/test_runtime_modes.py`,
+  `.ralph-tui/progress.md`.
+- Verification:
+  - `python3 -m pytest` passes with 30 tests.
+  - `python3 -m compileall -q screenshots_to_notes.py tests` passes.
+  - `ruff check .` could not run because `ruff` is not installed.
+  - `python3 -m ruff check .` also could not run because the Python module is
+    not installed.
+- **Learnings:**
+  - Patterns discovered: injectable scan and sleep callables keep continuous
+    runtime behavior deterministic and fast in unit tests.
+  - Gotchas encountered: default function arguments bind at definition time, so
+    watch-loop tests should pass explicit scan callables instead of relying on a
+    monkeypatched module function.
 ---

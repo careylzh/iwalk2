@@ -11,7 +11,7 @@ import sqlite3
 import subprocess
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -652,37 +652,61 @@ def run_once(
 ) -> int:
     """Run one scan cycle."""
     LOGGER.info("Starting scan cycle")
-    screenshots = discover_screenshots(lookback_minutes=lookback_minutes)
-    LOGGER.info("Discovered %d recent screenshot(s)", len(screenshots))
-    engine = NativeVisionOCREngine() if ocr_engine is None else ocr_engine
-    appender = AppleScriptNotesAppender() if notes_appender is None else notes_appender
-    with ProcessedFileCache(cache_path) as cache:
-        pending = unprocessed_screenshots(screenshots, cache)
-        LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
-        for screenshot in pending:
-            text = process_screenshot(screenshot, ocr_engine=engine)
-            if text is None:
-                continue
+    try:
+        screenshots = discover_screenshots(lookback_minutes=lookback_minutes)
+        LOGGER.info("Discovered %d recent screenshot(s)", len(screenshots))
+        engine = NativeVisionOCREngine() if ocr_engine is None else ocr_engine
+        appender = AppleScriptNotesAppender() if notes_appender is None else notes_appender
+        with ProcessedFileCache(cache_path) as cache:
+            pending = unprocessed_screenshots(screenshots, cache)
+            LOGGER.info("Found %d unprocessed screenshot(s)", len(pending))
+            for screenshot in pending:
+                text = process_screenshot(screenshot, ocr_engine=engine)
+                if text is None:
+                    continue
 
-            if not text:
+                if not text:
+                    cache.mark_processed(screenshot.path, screenshot.checksum)
+                    continue
+
+                entry_text = format_note_entry(
+                    screenshot_path=screenshot.path,
+                    ocr_text=text,
+                    topic_tags=extract_topic_tags(text),
+                )
+                try:
+                    appender.append_entry(entry_text)
+                except Exception:
+                    LOGGER.exception("Apple Notes append failed for %s", screenshot.path)
+                    continue
+
+                LOGGER.info("Appended OCR text to Apple Notes for %s", screenshot.path)
                 cache.mark_processed(screenshot.path, screenshot.checksum)
-                continue
+        return 0
+    finally:
+        LOGGER.info("Finished scan cycle")
 
-            entry_text = format_note_entry(
-                screenshot_path=screenshot.path,
-                ocr_text=text,
-                topic_tags=extract_topic_tags(text),
+
+def run_watch(
+    *,
+    interval_minutes: float,
+    lookback_minutes: float = DEFAULT_LOOKBACK_MINUTES,
+    cache_path: Path = DEFAULT_CACHE_PATH,
+    scan: Callable[..., int] = run_once,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Run scan cycles repeatedly until interrupted."""
+    LOGGER.info("Starting watch mode with %.2f minute interval", interval_minutes)
+    try:
+        while True:
+            scan(
+                lookback_minutes=lookback_minutes,
+                cache_path=cache_path,
             )
-            try:
-                appender.append_entry(entry_text)
-            except Exception:
-                LOGGER.exception("Apple Notes append failed for %s", screenshot.path)
-                continue
-
-            LOGGER.info("Appended OCR text to Apple Notes for %s", screenshot.path)
-            cache.mark_processed(screenshot.path, screenshot.checksum)
-    LOGGER.info("Finished scan cycle")
-    return 0
+            sleep(interval_minutes * 60)
+    except KeyboardInterrupt:
+        LOGGER.info("Watch mode stopped")
+        return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -695,17 +719,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             cache_path=args.cache_path,
         )
 
-    LOGGER.info("Starting watch mode with %.2f minute interval", args.interval_minutes)
-    try:
-        while True:
-            run_once(
-                lookback_minutes=args.lookback_minutes,
-                cache_path=args.cache_path,
-            )
-            time.sleep(args.interval_minutes * 60)
-    except KeyboardInterrupt:
-        LOGGER.info("Watch mode stopped")
-        return 0
+    return run_watch(
+        interval_minutes=args.interval_minutes,
+        lookback_minutes=args.lookback_minutes,
+        cache_path=args.cache_path,
+    )
 
 
 if __name__ == "__main__":
